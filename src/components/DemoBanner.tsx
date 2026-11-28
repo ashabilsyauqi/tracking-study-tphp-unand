@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { AlertCircle, RotateCcw, Trash2, CheckCircle, ShieldCheck } from 'lucide-react';
+import { AlertCircle, RotateCcw, Trash2, CheckCircle } from 'lucide-react';
 
 interface Props {
   demoCount?: number;
@@ -61,40 +61,40 @@ export default function DemoBanner({ demoCount = 30, onRefresh }: Props) {
   };
 
   return (
-    <div className="bg-amber-500 text-slate-950 px-4 py-2 border-b border-amber-600 shadow-xs flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm font-medium">
-      <div className="flex items-center gap-2">
-        <span className="inline-flex items-center gap-1.5 bg-black text-amber-300 font-bold px-2 py-0.5 rounded text-xs tracking-wider uppercase">
+    <div className="bg-amber-500 text-slate-950 px-3 sm:px-4 py-1.5 sm:py-2 border-b border-amber-600 shadow-xs flex flex-wrap items-center justify-between gap-2 text-xs font-medium">
+      <div className="flex items-center gap-2 min-w-0">
+        <span className="inline-flex items-center gap-1 bg-black text-amber-300 font-bold px-2 py-0.5 rounded text-[11px] tracking-wider uppercase shrink-0">
           <AlertCircle className="w-3.5 h-3.5" />
-          Mode Data Demonstrasi
+          <span>Demo ({demoCount})</span>
         </span>
-        <span className="hidden sm:inline text-amber-950">
-          Sistem sedang memuat <strong>{demoCount} data mahasiswa fiktif</strong> untuk uji coba alur (Angkatan 2019–2022, berbagai tahapan & hambatan).
+        <span className="hidden md:inline text-amber-950 truncate">
+          Sistem sedang memuat <strong>{demoCount} data mahasiswa contoh</strong> untuk uji coba alur (Angkatan 2019–2022).
         </span>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5 shrink-0">
         {msg && (
-          <span className="inline-flex items-center gap-1 text-xs text-emerald-950 bg-amber-300 px-2 py-0.5 rounded">
+          <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-emerald-950 bg-amber-300 px-2 py-0.5 rounded">
             <CheckCircle className="w-3 h-3 text-emerald-800" /> {msg}
           </span>
         )}
         <button
           onClick={handleReset}
           disabled={loading}
-          className="inline-flex items-center gap-1 bg-amber-900 text-amber-100 hover:bg-black px-2.5 py-1 rounded text-xs transition"
+          className="inline-flex items-center gap-1 bg-amber-900 text-amber-100 hover:bg-black px-2 py-1 rounded text-[11px] transition"
           title="Reset ulang 30 mahasiswa demo"
         >
           <RotateCcw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
-          Reset Demo
+          <span>Reset</span>
         </button>
         <button
           onClick={handleClear}
           disabled={loading}
-          className="inline-flex items-center gap-1 bg-amber-800/80 text-white hover:bg-red-800 px-2.5 py-1 rounded text-xs transition"
+          className="inline-flex items-center gap-1 bg-amber-800/90 text-white hover:bg-red-800 px-2 py-1 rounded text-[11px] transition"
           title="Bersihkan data fiktif untuk beralih ke data operasional"
         >
           <Trash2 className="w-3 h-3" />
-          Bersihkan
+          <span>Bersihkan</span>
         </button>
       </div>
     </div>

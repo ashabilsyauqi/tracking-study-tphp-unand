@@ -446,8 +446,141 @@ export default function DosenPage() {
             </span>
           </div>
 
-          {/* Lecturers Table */}
-          <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
+          {/* Mobile & Tablet Card View (< 768px) */}
+          <div className="md:hidden space-y-3">
+            {filtered.map((lec, idx) => (
+              <div
+                key={lec.id}
+                className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-mono text-slate-400">Dosen #{idx + 1}</span>
+                    <h3 className="font-bold text-slate-900 text-sm leading-snug">
+                      {lec.namaGelar}
+                    </h3>
+                    {lec.bidangKeahlian && (
+                      <span className="text-[11px] text-slate-500 block mt-0.5">
+                        {lec.bidangKeahlian}
+                      </span>
+                    )}
+                  </div>
+
+                  {lec.account ? (
+                    <div className="text-right shrink-0">
+                      <span className="font-mono font-bold text-unand-900 bg-unand-50 border border-unand-200 px-2 py-0.5 rounded text-xs inline-block">
+                        @{lec.account.username}
+                      </span>
+                      <span
+                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded block mt-1 ${
+                          lec.account.isActive
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-red-100 text-red-700'
+                        }`}
+                      >
+                        {lec.account.isActive ? 'Akun Aktif' : 'Nonaktif'} ({lec.account.role})
+                      </span>
+                    </div>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold text-[10px] shrink-0">
+                      <AlertCircle className="w-3 h-3" />
+                      Belum Ada Akun
+                    </span>
+                  )}
+                </div>
+
+                {/* NIP & Contact */}
+                <div className="text-[11px] text-slate-600 bg-slate-50 rounded-xl p-2.5 border border-slate-100 space-y-0.5">
+                  <div className="flex justify-between">
+                    <span className="text-slate-400">NIP:</span>
+                    <span className="font-mono text-slate-800">{lec.nip || '-'}</span>
+                  </div>
+                  {lec.email && (
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">Email:</span>
+                      <span className="text-slate-700 truncate max-w-[200px]">{lec.email}</span>
+                    </div>
+                  )}
+                  {lec.noHp && (
+                    <div className="flex justify-between">
+                      <span className="text-slate-400">No. HP:</span>
+                      <span className="font-mono text-slate-700">{lec.noHp}</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Load Counters */}
+                <div className="grid grid-cols-3 gap-2 text-center text-xs">
+                  <Link
+                    href={`/bimbingan?dosenId=${lec.id}&view=pipeline`}
+                    className="p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900"
+                  >
+                    <span className="text-[10px] text-emerald-700 block">Utama</span>
+                    <strong className="text-sm font-black">{lec.totalBimbinganUtama || 0} Mhs</strong>
+                  </Link>
+                  <Link
+                    href={`/bimbingan?dosenId=${lec.id}&view=pipeline`}
+                    className="p-2 rounded-xl bg-blue-50 border border-blue-200 text-blue-900"
+                  >
+                    <span className="text-[10px] text-blue-700 block">Pendamping</span>
+                    <strong className="text-sm font-black">{lec.totalBimbinganPendamping || 0} Mhs</strong>
+                  </Link>
+                  <div className="p-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-900">
+                    <span className="text-[10px] text-slate-500 block">Total Beban</span>
+                    <strong className="text-sm font-black">{lec.totalBeban || 0} Mhs</strong>
+                  </div>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2">
+                  <Link
+                    href={`/bimbingan?dosenId=${lec.id}&view=pipeline`}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-semibold transition text-xs"
+                  >
+                    <Layers className="w-3.5 h-3.5" />
+                    <span>Pipeline</span>
+                  </Link>
+
+                  {canManage && (
+                    <>
+                      <button
+                        onClick={() => openAccountModal(lec)}
+                        className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl font-semibold transition text-xs ${
+                          lec.hasAccount
+                            ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300'
+                            : 'bg-amber-600 hover:bg-amber-700 text-white'
+                        }`}
+                      >
+                        <KeyRound className="w-3.5 h-3.5" />
+                        <span>{lec.hasAccount ? 'Kelola Akun' : '+ Buat Akun'}</span>
+                      </button>
+
+                      {lec.hasAccount && (
+                        <button
+                          onClick={() => handleLoginAsLecturer(lec)}
+                          className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl transition"
+                          title={`Masuk Sebagai ${lec.namaGelar}`}
+                        >
+                          <LogIn className="w-4 h-4" />
+                        </button>
+                      )}
+
+                      <button
+                        onClick={() => openEdit(lec)}
+                        className="p-2 bg-unand-800 hover:bg-unand-900 text-white rounded-xl transition"
+                        title="Edit Biodata Dosen"
+                      >
+                        <Edit className="w-4 h-4" />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Lecturers Table (>= 768px) */}
+          <div className="hidden md:block bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs border-collapse">
                 <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
