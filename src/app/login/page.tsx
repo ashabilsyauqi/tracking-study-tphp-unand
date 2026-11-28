@@ -6,11 +6,8 @@ import {
   GraduationCap,
   Lock,
   User,
-  Shield,
-  Sparkles,
   ArrowRight,
   AlertCircle,
-  CheckCircle,
 } from 'lucide-react';
 
 export default function LoginPage() {
@@ -42,34 +39,11 @@ export default function LoginPage() {
         throw new Error(data.error || 'Gagal masuk.');
       }
 
-      router.push('/dashboard');
-      router.refresh();
-    } catch (err: any) {
-      setError(err.message || 'Terjadi kesalahan sistem.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleQuickLogin = async (role: string, userUname: string, pass: string) => {
-    setUsername(userUname);
-    setPassword(pass);
-    setLoading(true);
-    setError(null);
-
-    try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: userUname, password: pass }),
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Gagal masuk.');
+      if (data.user?.role === 'DOSEN') {
+        router.push('/bimbingan?view=pipeline');
+      } else {
+        router.push('/dashboard');
       }
-
-      router.push('/dashboard');
       router.refresh();
     } catch (err: any) {
       setError(err.message || 'Terjadi kesalahan sistem.');
@@ -140,8 +114,8 @@ export default function LoginPage() {
                   required
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="admin / kaprodi / aisman"
-                  className="block w-full pl-9 pr-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-unand-800 focus:border-unand-800"
+                  placeholder="Masukkan username, NIP, atau email"
+                  className="block w-full pl-9 pr-3 py-2.5 text-xs sm:text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-unand-800 focus:border-unand-800"
                 />
               </div>
             </div>
@@ -160,7 +134,7 @@ export default function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="block w-full pl-9 pr-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-unand-800 focus:border-unand-800"
+                  className="block w-full pl-9 pr-3 py-2.5 text-xs sm:text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-unand-800 focus:border-unand-800"
                 />
               </div>
             </div>
@@ -174,75 +148,6 @@ export default function LoginPage() {
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
-
-          {/* Quick 1-Click Role Switcher for Verification & Evaluation */}
-          <div className="mt-6 pt-5 border-t border-slate-100">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 mb-2">
-              <Sparkles className="w-4 h-4 text-gold-600" />
-              <span>Akses Cepat Pengujian Alur (Demo Mode):</span>
-            </div>
-            <p className="text-[11px] text-slate-500 mb-3">
-              Klik salah satu peran di bawah ini untuk langsung masuk dan menguji sistem:
-            </p>
-
-            <div className="grid grid-cols-1 gap-2">
-              <button
-                type="button"
-                onClick={() => handleQuickLogin('ADMIN', 'admin', 'admin123')}
-                className="w-full text-left p-2.5 rounded-lg border border-emerald-200 bg-emerald-50/60 hover:bg-emerald-100 transition flex items-center justify-between text-xs"
-              >
-                <div>
-                  <span className="font-bold text-emerald-950 block">Operator / Administrator Prodi</span>
-                  <span className="text-[10px] text-emerald-700">Kelola master data, impor data, atur ambang batas</span>
-                </div>
-                <span className="text-[10px] font-mono font-bold bg-emerald-200 text-emerald-900 px-2 py-0.5 rounded">
-                  admin
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleQuickLogin('KAPRODI', 'kaprodi', 'kaprodi123')}
-                className="w-full text-left p-2.5 rounded-lg border border-blue-200 bg-blue-50/60 hover:bg-blue-100 transition flex items-center justify-between text-xs"
-              >
-                <div>
-                  <span className="font-bold text-blue-950 block">Ketua Prodi / Tim Pemantauan</span>
-                  <span className="text-[10px] text-blue-700">Lihat seluruh dashboard, tindak lanjut & bahan rapat evaluasi</span>
-                </div>
-                <span className="text-[10px] font-mono font-bold bg-blue-200 text-blue-900 px-2 py-0.5 rounded">
-                  kaprodi
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleQuickLogin('DOSEN', 'aisman', 'dosen123')}
-                className="w-full text-left p-2.5 rounded-lg border border-amber-200 bg-amber-50/60 hover:bg-amber-100 transition flex items-center justify-between text-xs"
-              >
-                <div>
-                  <span className="font-bold text-amber-950 block">Dosen: Prof. Dr. Aisman</span>
-                  <span className="text-[10px] text-amber-800">Uji pelaporan cepat 1 menit & "Belum ada perubahan"</span>
-                </div>
-                <span className="text-[10px] font-mono font-bold bg-amber-200 text-amber-900 px-2 py-0.5 rounded">
-                  aisman
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleQuickLogin('DOSEN', 'ismed', 'dosen123')}
-                className="w-full text-left p-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 transition flex items-center justify-between text-xs"
-              >
-                <div>
-                  <span className="font-bold text-slate-800 block">Dosen: Dr. Ismed</span>
-                  <span className="text-[10px] text-slate-500">Uji sudut pandang pembimbing pendamping</span>
-                </div>
-                <span className="text-[10px] font-mono font-bold bg-slate-200 text-slate-800 px-2 py-0.5 rounded">
-                  ismed
-                </span>
-              </button>
-            </div>
-          </div>
         </div>
 
         <p className="mt-6 text-center text-xs text-slate-400">

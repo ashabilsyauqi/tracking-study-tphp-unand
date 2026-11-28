@@ -6,12 +6,7 @@ import { useRouter } from 'next/navigation';
 import {
   Bell,
   LogOut,
-  User,
   GraduationCap,
-  Sparkles,
-  ChevronDown,
-  Shield,
-  BookOpen,
   HelpCircle,
 } from 'lucide-react';
 import NotificationModal from './NotificationModal';
@@ -21,12 +16,10 @@ interface Props {
   onUserSwitch?: (newUser: any) => void;
 }
 
-export default function Navbar({ user, onUserSwitch }: Props) {
+export default function Navbar({ user }: Props) {
   const router = useRouter();
   const [showNotificationModal, setShowNotificationModal] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [showRoleSwitcher, setShowRoleSwitcher] = useState(false);
-  const [lecturersList, setLecturersList] = useState<any[]>([]);
 
   const fetchUnread = async () => {
     try {
@@ -36,17 +29,8 @@ export default function Navbar({ user, onUserSwitch }: Props) {
     } catch (e) {}
   };
 
-  const fetchLecturers = async () => {
-    try {
-      const res = await fetch('/api/dosen');
-      const data = await res.json();
-      if (res.ok) setLecturersList(data.data || []);
-    } catch (e) {}
-  };
-
   useEffect(() => {
     fetchUnread();
-    fetchLecturers();
     const interval = setInterval(fetchUnread, 30000);
     return () => clearInterval(interval);
   }, []);
@@ -57,27 +41,6 @@ export default function Navbar({ user, onUserSwitch }: Props) {
       router.push('/login');
       router.refresh();
     } catch (e) {}
-  };
-
-  const switchAccount = async (role: string, userId?: string) => {
-    try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          quickLoginRole: role,
-          quickLoginUserId: userId,
-        }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setShowRoleSwitcher(false);
-        if (onUserSwitch) onUserSwitch(data.user);
-        window.location.reload();
-      }
-    } catch (e) {
-      console.error(e);
-    }
   };
 
   return (
@@ -106,64 +69,6 @@ export default function Navbar({ user, onUserSwitch }: Props) {
 
           {/* Right Header Navigation & Actions */}
           <div className="flex items-center gap-3">
-            {/* Quick Role Switcher for Testing (Section 16: Pengujian alur peran) */}
-            <div className="relative">
-              <button
-                onClick={() => setShowRoleSwitcher(!showRoleSwitcher)}
-                className="inline-flex items-center gap-1.5 bg-unand-900 hover:bg-unand-800 text-gold-200 border border-unand-700 text-xs px-2.5 py-1.5 rounded-lg transition"
-                title="Ganti Peran Pengguna Cepat (Mode Demonstrasi & Pengujian)"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-gold-400" />
-                <span className="hidden sm:inline font-medium">Uji Peran:</span>
-                <span className="font-bold underline uppercase">{user?.role || 'LOGIN'}</span>
-                <ChevronDown className="w-3 h-3 text-gold-400" />
-              </button>
-
-              {showRoleSwitcher && (
-                <div className="absolute right-0 mt-2 w-72 bg-white text-slate-800 rounded-xl shadow-2xl border border-slate-200 py-2 z-50 text-xs animate-in fade-in duration-150">
-                  <div className="px-3 py-1.5 border-b font-bold text-slate-900 flex items-center justify-between">
-                    <span>Ganti Akun Demo / Uji Alur:</span>
-                    <span className="text-[10px] text-slate-400">1-Klik Switch</span>
-                  </div>
-
-                  <div className="py-1">
-                    <button
-                      onClick={() => switchAccount('ADMIN')}
-                      className="w-full text-left px-3 py-2 hover:bg-slate-100 flex items-center justify-between"
-                    >
-                      <span className="font-semibold text-slate-800">1. Administrator / Operator Prodi</span>
-                      <span className="text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-mono">ADMIN</span>
-                    </button>
-                    <button
-                      onClick={() => switchAccount('KAPRODI')}
-                      className="w-full text-left px-3 py-2 hover:bg-slate-100 flex items-center justify-between"
-                    >
-                      <span className="font-semibold text-slate-800">2. Ketua Prodi / Tim Pemantauan</span>
-                      <span className="text-[10px] bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded font-mono">KAPRODI</span>
-                    </button>
-                  </div>
-
-                  <div className="px-3 pt-2 pb-1 border-t text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                    Dosen Pembimbing (20 Dosen Master):
-                  </div>
-                  <div className="max-h-48 overflow-y-auto py-1 divide-y divide-slate-100">
-                    {lecturersList.map((lec) => (
-                      <button
-                        key={lec.id}
-                        onClick={() => switchAccount('DOSEN', lec.id)}
-                        className="w-full text-left px-3 py-1.5 hover:bg-emerald-50 flex items-center justify-between text-slate-700"
-                      >
-                        <span className="truncate pr-2">{lec.namaGelar}</span>
-                        <span className="text-[10px] text-slate-400 shrink-0 font-mono">
-                          {lec.totalBeban ?? 0} Mhs
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
             {/* Panduan Penggunaan Button */}
             <Link
               href="/panduan"
@@ -194,7 +99,7 @@ export default function Navbar({ user, onUserSwitch }: Props) {
                 {user?.name ? user.name.slice(0, 2) : 'US'}
               </div>
               <div className="hidden lg:block text-left">
-                <span className="text-xs font-semibold text-white block max-w-[140px] truncate">
+                <span className="text-xs font-semibold text-white block max-w-[160px] truncate">
                   {user?.name || 'Pengguna'}
                 </span>
                 <span className="text-[10px] text-emerald-300 block uppercase tracking-wide">

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
-import { signToken, COOKIE_NAME } from '@/lib/auth';
+import { signToken, COOKIE_NAME, getCurrentUser } from '@/lib/auth';
 import { logAudit } from '@/lib/audit';
 
 export async function POST(req: NextRequest) {
@@ -11,17 +11,27 @@ export async function POST(req: NextRequest) {
 
     let user;
 
-    // Fast-login feature for convenient testing and role switching
-    if (quickLoginUserId) {
-      user = await prisma.user.findFirst({
-        where: { OR: [{ id: quickLoginUserId }, { lecturerId: quickLoginUserId }], isActive: true },
-        include: { lecturer: true },
-      });
-    } else if (quickLoginRole) {
-      user = await prisma.user.findFirst({
-        where: { role: quickLoginRole, isActive: true },
-        include: { lecturer: true },
-      });
+    // Admin-only impersonation / account switch from /dosen
+    if (quickLoginUserId || quickLoginRole) {
+      const currentSession = await getCurrentUser();
+      if (!currentSession || (currentSession.role !== 'ADMIN' && currentSession.role !== 'KAPRODI')) {
+        return NextResponse.json(
+          { error: 'Hanya Administrator yang diizinkan melakukan simulasi akun.' },
+          { status: 403 }
+        );
+      }
+
+      if (quickLoginUserId) {
+        user = await prisma.user.findFirst({
+          where: { OR: [{ id: quickLoginUserId }, { lecturerId: quickLoginUserId }], isActive: true },
+          include: { lecturer: true },
+        });
+      } else if (quickLoginRole) {
+        user = await prisma.user.findFirst({
+          where: { role: quickLoginRole, isActive: true },
+          include: { lecturer: true },
+        });
+      }
     } else {
       if (!username || !password) {
         return NextResponse.json(
