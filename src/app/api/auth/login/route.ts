@@ -30,16 +30,21 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      const cleanInput = username.trim();
       user = await prisma.user.findFirst({
         where: {
-          OR: [{ username: username }, { email: username }],
+          OR: [
+            { username: cleanInput },
+            { email: cleanInput },
+            { lecturer: { nip: cleanInput } },
+          ],
         },
         include: { lecturer: true },
       });
 
       if (!user) {
         return NextResponse.json(
-          { error: 'Username atau kata sandi tidak valid.' },
+          { error: 'Username, NIP, atau kata sandi tidak valid.' },
           { status: 401 }
         );
       }
@@ -47,7 +52,7 @@ export async function POST(req: NextRequest) {
       const isValid = await bcrypt.compare(password, user.password);
       if (!isValid) {
         return NextResponse.json(
-          { error: 'Username atau kata sandi tidak valid.' },
+          { error: 'Username, NIP, atau kata sandi tidak valid.' },
           { status: 401 }
         );
       }

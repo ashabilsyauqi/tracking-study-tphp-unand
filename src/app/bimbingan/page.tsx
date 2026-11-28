@@ -18,30 +18,87 @@ import {
   Clock,
   Eye,
   Search,
-  BookOpen,
-  Calendar,
-  AlertCircle,
-  CheckCircle,
-  HelpCircle,
-  Filter,
   Edit3,
   LayoutGrid,
   Table as TableIcon,
   Phone,
   Mail,
   Layers,
-  Sparkles,
   CheckCircle2,
+  ChevronRight,
+  ChevronLeft,
+  Users,
+  GraduationCap,
 } from 'lucide-react';
+
+const PIPELINE_STAGES = [
+  {
+    key: 'penetapan_judul',
+    step: 1,
+    title: '1. Penetapan Judul',
+    shortTitle: 'Penetapan Judul',
+    badgeClass: 'bg-slate-100 text-slate-800 border-slate-300',
+    headerClass: 'bg-slate-800 text-white',
+    borderClass: 'border-slate-200',
+  },
+  {
+    key: 'seminar_proposal',
+    step: 2,
+    title: '2. Seminar Proposal',
+    shortTitle: 'Seminar Proposal',
+    badgeClass: 'bg-blue-100 text-blue-800 border-blue-300',
+    headerClass: 'bg-blue-800 text-white',
+    borderClass: 'border-blue-200',
+  },
+  {
+    key: 'penelitian',
+    step: 3,
+    title: '3. Penelitian',
+    shortTitle: 'Penelitian',
+    badgeClass: 'bg-indigo-100 text-indigo-800 border-indigo-300',
+    headerClass: 'bg-indigo-800 text-white',
+    borderClass: 'border-indigo-200',
+  },
+  {
+    key: 'penulisan_skripsi',
+    step: 4,
+    title: '4. Penulisan Skripsi',
+    shortTitle: 'Penulisan Skripsi',
+    badgeClass: 'bg-amber-100 text-amber-900 border-amber-300',
+    headerClass: 'bg-amber-700 text-white',
+    borderClass: 'border-amber-200',
+  },
+  {
+    key: 'seminar_hasil',
+    step: 5,
+    title: '5. Seminar Hasil',
+    shortTitle: 'Seminar Hasil',
+    badgeClass: 'bg-purple-100 text-purple-800 border-purple-300',
+    headerClass: 'bg-purple-800 text-white',
+    borderClass: 'border-purple-200',
+  },
+  {
+    key: 'ujian_sarjana',
+    step: 6,
+    title: '6. Ujian Sarjana',
+    shortTitle: 'Ujian Sarjana',
+    badgeClass: 'bg-emerald-100 text-emerald-800 border-emerald-300',
+    headerClass: 'bg-emerald-800 text-white',
+    borderClass: 'border-emerald-200',
+  },
+];
 
 export default function BimbinganPage() {
   const router = useRouter();
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [students, setStudents] = useState<any[]>([]);
+  const [lecturers, setLecturers] = useState<any[]>([]);
+  const [activeLecturerId, setActiveLecturerId] = useState<string>('');
   const [search, setSearch] = useState('');
   const [filterRole, setFilterRole] = useState<'all' | 'utama' | 'pendamping'>('all');
-  const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
+  const [viewMode, setViewMode] = useState<'pipeline' | 'grid' | 'table'>('pipeline');
+  const [movingStudentId, setMovingStudentId] = useState<string | null>(null);
 
   const [selectedStudentForReport, setSelectedStudentForReport] = useState<any>(null);
   const [selectedStudentForNoChange, setSelectedStudentForNoChange] = useState<any>(null);
@@ -50,19 +107,54 @@ export default function BimbinganPage() {
   const [demoCount, setDemoCount] = useState(0);
   const [successToast, setSuccessToast] = useState<string | null>(null);
 
+  const fetchStudentsForLecturer = async (lecId: string) => {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/students?bimbinganOnly=true&dosenId=${lecId || ''}&limit=100`);
+      const data = await res.json();
+      setStudents(data.data || []);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const fetchData = async () => {
     setLoading(true);
     try {
+      const params =
+        typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+      const queryDosenId = params?.get('dosenId') || '';
+      const queryView = params?.get('view');
+      if (queryView === 'pipeline' || queryView === 'grid' || queryView === 'table') {
+        setViewMode(queryView);
+      }
+
       const userRes = await fetch('/api/auth/me');
       if (!userRes.ok) {
         router.push('/login');
         return;
       }
       const userData = await userRes.json();
-      setCurrentUser(userData.user);
+      const user = userData.user;
+      setCurrentUser(user);
 
-      // Fetch students with bimbinganOnly flag (enforces server-side lecturer filter)
-      const res = await fetch(`/api/students?bimbinganOnly=true&dosenId=${userData.user.lecturerId || ''}&limit=100`);
+      // Load lecturers list so Admin/Kaprodi can switch lecturer pipelines
+      const lecRes = await fetch('/api/dosen');
+      const lecData = await lecRes.json();
+      const allLecturers = lecData.data || [];
+      setLecturers(allLecturers);
+
+      let targetLecId = user.lecturerId || '';
+      if ((user.role === 'ADMIN' || user.role === 'KAPRODI') && queryDosenId) {
+        targetLecId = queryDosenId;
+      } else if (user.role === 'ADMIN' && !targetLecId && allLecturers.length > 0) {
+        targetLecId = allLecturers[0].id;
+      }
+      setActiveLecturerId(targetLecId);
+
+      const res = await fetch(`/api/students?bimbinganOnly=true&dosenId=${targetLecId}&limit=100`);
       const data = await res.json();
       setStudents(data.data || []);
 
@@ -80,12 +172,44 @@ export default function BimbinganPage() {
     fetchData();
   }, []);
 
+  const handleLecturerSelectChange = (newLecId: string) => {
+    setActiveLecturerId(newLecId);
+    fetchStudentsForLecturer(newLecId);
+  };
+
   const showNotification = (msg: string) => {
     setSuccessToast(msg);
     setTimeout(() => {
       setSuccessToast(null);
     }, 4000);
   };
+
+  const handleMoveStage = async (student: any, targetStageKey: string) => {
+    const stageObj = PIPELINE_STAGES.find((s) => s.key === targetStageKey);
+    if (!stageObj) return;
+    setMovingStudentId(student.id);
+    try {
+      const res = await fetch(`/api/students/${student.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          tahapUtama: targetStageKey,
+          alasanPerubahan: `Pemindahan tahapan di Pipeline Pribadi Dosen ke ${stageObj.shortTitle}`,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Gagal memindahkan tahapan.');
+
+      await fetchStudentsForLecturer(activeLecturerId);
+      showNotification(`${student.nama} dipindahkan ke tahap "${stageObj.shortTitle}"!`);
+    } catch (err: any) {
+      alert(err.message || 'Gagal memperbarui tahapan pipeline.');
+    } finally {
+      setMovingStudentId(null);
+    }
+  };
+
+  const activeLecturerObj = lecturers.find((l) => l.id === activeLecturerId);
 
   const filteredStudents = students.filter((s) => {
     const matchesSearch =
@@ -95,8 +219,8 @@ export default function BimbinganPage() {
       (s.judulSkripsi && s.judulSkripsi.toLowerCase().includes(search.toLowerCase())) ||
       (s.bidangPenelitian && s.bidangPenelitian.toLowerCase().includes(search.toLowerCase()));
 
-    const isUtama = s.pembimbingUtamaId === currentUser?.lecturerId;
-    const isPendamping = s.pembimbingPendampingId === currentUser?.lecturerId;
+    const isUtama = s.pembimbingUtamaId === activeLecturerId;
+    const isPendamping = s.pembimbingPendampingId === activeLecturerId;
 
     if (filterRole === 'utama' && !isUtama) return false;
     if (filterRole === 'pendamping' && !isPendamping) return false;
@@ -104,9 +228,17 @@ export default function BimbinganPage() {
     return matchesSearch;
   });
 
+  const countUtama = students.filter((s) => s.pembimbingUtamaId === activeLecturerId).length;
+  const countPendamping = students.filter((s) => s.pembimbingPendampingId === activeLecturerId).length;
+
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
-      <Navbar user={currentUser} onUserSwitch={(u) => setCurrentUser(u)} />
+      <Navbar
+        user={currentUser}
+        onUserSwitch={() => {
+          window.location.reload();
+        }}
+      />
       {demoCount > 0 && <DemoBanner demoCount={demoCount} onRefresh={fetchData} />}
 
       {/* Floating Success Toast */}
@@ -121,30 +253,113 @@ export default function BimbinganPage() {
         <Sidebar userRole={currentUser?.role || 'DOSEN'} />
 
         <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full space-y-6">
-          {/* Header */}
+          {/* Header Banner */}
           <div className="bg-gradient-to-r from-unand-950 via-unand-900 to-unand-800 text-white rounded-2xl p-6 shadow-md border border-unand-800 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="bg-gold-500 text-slate-950 text-xs font-bold px-2.5 py-0.5 rounded tracking-wide uppercase">
-                  Menu Khusus Dosen Pembimbing
+                  Pipeline Pribadi Dosen Pembimbing
                 </span>
+                {activeLecturerObj?.account?.username && (
+                  <span className="bg-white/15 text-emerald-200 font-mono text-xs px-2.5 py-0.5 rounded border border-white/10">
+                    Akun: @{activeLecturerObj.account.username}
+                  </span>
+                )}
               </div>
-              <h1 className="text-xl sm:text-2xl font-black text-white mt-1">
-                Mahasiswa Bimbingan Saya
+              <h1 className="text-xl sm:text-2xl font-black text-white mt-1.5">
+                {activeLecturerObj
+                  ? `Pipeline Bimbingan: ${activeLecturerObj.namaGelar}`
+                  : 'Pipeline & Mahasiswa Bimbingan Saya'}
               </h1>
               <p className="text-xs sm:text-sm text-slate-200 mt-1 max-w-2xl leading-relaxed">
-                Daftar seluruh mahasiswa tugas akhir di bawah bimbingan Anda. Anda dapat <strong>menambahkan mahasiswa bimbingan secara manual</strong>, <strong>mengisi & memperbarui kolom bimbingan</strong> (judul, bidang riset, tahap skripsi, target selesai, kontak), serta melakukan <strong>Pelaporan Cepat (1 Menit)</strong> secara berkala.
+                Pantau progres setiap mahasiswa bimbingan pada <strong>6 Tahapan Tugas Akhir (Kanban Pipeline)</strong>, geser tahapan mahasiswa secara langsung, isi kolom bimbingan, dan lakukan <strong>Pelaporan Cepat (1 Menit)</strong>.
               </p>
             </div>
 
-            <button
-              onClick={() => setShowAddModal(true)}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-gold-500 hover:bg-gold-400 text-slate-950 font-bold rounded-xl text-xs sm:text-sm shadow-md transition shrink-0"
-              title="Tambahkan Mahasiswa Bimbingan Baru Secara Manual"
-            >
-              <UserPlus className="w-4 h-4 text-slate-950" />
-              <span>+ Tambah Mahasiswa Bimbingan</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {(currentUser?.role === 'ADMIN' || currentUser?.role === 'KAPRODI') && (
+                <Link
+                  href="/dosen"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 bg-white/10 hover:bg-white/20 text-white font-semibold rounded-xl text-xs border border-white/15 transition"
+                >
+                  <Users className="w-4 h-4 text-gold-300" />
+                  <span>Kelola Akun Dosen</span>
+                </Link>
+              )}
+
+              <button
+                onClick={() => setShowAddModal(true)}
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-gold-500 hover:bg-gold-400 text-slate-950 font-bold rounded-xl text-xs sm:text-sm shadow-md transition"
+                title="Tambahkan Mahasiswa Bimbingan Baru ke Pipeline Ini"
+              >
+                <UserPlus className="w-4 h-4 text-slate-950" />
+                <span>+ Tambah Mahasiswa ke Pipeline</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Admin / Kaprodi Pipeline Switcher Bar */}
+          {(currentUser?.role === 'ADMIN' || currentUser?.role === 'KAPRODI') && lecturers.length > 0 && (
+            <div className="bg-white border border-unand-200 rounded-2xl p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-unand-100 text-unand-800 flex items-center justify-center shrink-0">
+                  <GraduationCap className="w-5 h-5" />
+                </div>
+                <div>
+                  <span className="text-xs font-bold text-slate-900 block">
+                    Mode Supervisi Admin / Kaprodi: Pilih Pipeline Pribadi Dosen
+                  </span>
+                  <span className="text-[11px] text-slate-500">
+                    Setiap dosen yang login menggunakan akunnya hanya melihat pipeline pribadinya masing-masing.
+                  </span>
+                </div>
+              </div>
+
+              <select
+                value={activeLecturerId}
+                onChange={(e) => handleLecturerSelectChange(e.target.value)}
+                className="border border-unand-300 bg-unand-50/50 text-slate-900 font-bold text-xs sm:text-sm rounded-xl px-3.5 py-2 focus:ring-2 focus:ring-unand-800 min-w-[270px]"
+              >
+                {lecturers.map((lec) => (
+                  <option key={lec.id} value={lec.id}>
+                    {lec.namaGelar} ({lec.totalBeban || 0} Mhs) {lec.account ? `- @${lec.account.username}` : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* 6-Stage Pipeline Overview Stepper */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+            {PIPELINE_STAGES.map((st) => {
+              const stageCount = filteredStudents.filter((s) => s.tahapUtama === st.key).length;
+              const pct =
+                filteredStudents.length > 0
+                  ? Math.round((stageCount / filteredStudents.length) * 100)
+                  : 0;
+              return (
+                <div
+                  key={st.key}
+                  className="bg-white border border-slate-200 rounded-xl p-3 shadow-2xs flex flex-col justify-between"
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Tahap {st.step}
+                    </span>
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${st.badgeClass}`}>
+                      {pct}%
+                    </span>
+                  </div>
+                  <p className="font-bold text-slate-800 text-xs mt-1 truncate" title={st.shortTitle}>
+                    {st.shortTitle}
+                  </p>
+                  <div className="mt-2 flex items-baseline justify-between">
+                    <span className="text-xl font-black text-slate-900">{stageCount}</span>
+                    <span className="text-[11px] text-slate-400">Mahasiswa</span>
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
           {/* Search, Filter & View Mode Toolbar */}
@@ -155,7 +370,7 @@ export default function BimbinganPage() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Cari mahasiswa bimbingan berdasarkan nama, NIM, judul, atau bidang riset..."
+                placeholder="Cari mahasiswa di pipeline berdasarkan nama, NIM, judul, atau bidang riset..."
                 className="w-full pl-9 pr-3 py-2 text-xs sm:text-sm border rounded-xl focus:ring-2 focus:ring-unand-800 focus:outline-hidden"
               />
             </div>
@@ -168,7 +383,9 @@ export default function BimbinganPage() {
                   <button
                     onClick={() => setFilterRole('all')}
                     className={`px-3 py-1 rounded-lg font-medium transition ${
-                      filterRole === 'all' ? 'bg-unand-800 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                      filterRole === 'all'
+                        ? 'bg-unand-800 text-white shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
                     Semua ({students.length})
@@ -176,18 +393,22 @@ export default function BimbinganPage() {
                   <button
                     onClick={() => setFilterRole('utama')}
                     className={`px-3 py-1 rounded-lg font-medium transition ${
-                      filterRole === 'utama' ? 'bg-unand-800 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                      filterRole === 'utama'
+                        ? 'bg-unand-800 text-white shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    Utama
+                    Utama ({countUtama})
                   </button>
                   <button
                     onClick={() => setFilterRole('pendamping')}
                     className={`px-3 py-1 rounded-lg font-medium transition ${
-                      filterRole === 'pendamping' ? 'bg-unand-800 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                      filterRole === 'pendamping'
+                        ? 'bg-unand-800 text-white shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
-                    Pendamping
+                    Pendamping ({countPendamping})
                   </button>
                 </div>
               </div>
@@ -197,9 +418,23 @@ export default function BimbinganPage() {
                 <span className="text-slate-400 font-medium hidden sm:inline">Tampilan:</span>
                 <div className="inline-flex rounded-xl border border-slate-200 p-0.5 bg-slate-50">
                   <button
+                    onClick={() => setViewMode('pipeline')}
+                    className={`px-2.5 py-1 rounded-lg font-medium transition flex items-center gap-1.5 ${
+                      viewMode === 'pipeline'
+                        ? 'bg-unand-800 text-white shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                    title="Tampilan Papan Pipeline 6 Tahapan"
+                  >
+                    <Layers className="w-3.5 h-3.5" />
+                    <span>Pipeline Tahapan</span>
+                  </button>
+                  <button
                     onClick={() => setViewMode('grid')}
                     className={`px-2.5 py-1 rounded-lg font-medium transition flex items-center gap-1.5 ${
-                      viewMode === 'grid' ? 'bg-unand-800 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                      viewMode === 'grid'
+                        ? 'bg-unand-800 text-white shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
                     }`}
                     title="Tampilan Kartu"
                   >
@@ -209,45 +444,219 @@ export default function BimbinganPage() {
                   <button
                     onClick={() => setViewMode('table')}
                     className={`px-2.5 py-1 rounded-lg font-medium transition flex items-center gap-1.5 ${
-                      viewMode === 'table' ? 'bg-unand-800 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                      viewMode === 'table'
+                        ? 'bg-unand-800 text-white shadow-2xs'
+                        : 'text-slate-600 hover:text-slate-900'
                     }`}
                     title="Tabel Kolom Bimbingan"
                   >
                     <TableIcon className="w-3.5 h-3.5" />
-                    <span className="hidden md:inline">Tabel Kolom Bimbingan</span>
+                    <span className="hidden md:inline">Tabel Kolom</span>
                   </button>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Student Cards or Table View */}
+          {/* Content Views */}
           {loading ? (
             <div className="text-center py-12 text-slate-400 text-xs">
-              Memuat data mahasiswa bimbingan...
+              Memuat pipeline mahasiswa bimbingan...
             </div>
           ) : filteredStudents.length === 0 ? (
             <div className="bg-white border rounded-2xl p-12 text-center text-slate-400">
               <UserCheck className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-              <p className="font-bold text-slate-800 text-base">Tidak ada mahasiswa bimbingan ditemukan</p>
+              <p className="font-bold text-slate-800 text-base">
+                Belum ada mahasiswa di pipeline dosen ini
+              </p>
               <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-                {currentUser?.role === 'ADMIN'
-                  ? 'Anda masuk sebagai Admin. Pilih akun Dosen pada tombol "Uji Peran" di atas untuk melihat tampilan spesifik per dosen.'
-                  : 'Belum ada mahasiswa bimbingan yang tercatat untuk Anda.'}
+                Tambahkan mahasiswa bimbingan baru ke pipeline untuk mulai memantau tahapan tugas akhir.
               </p>
               <button
                 onClick={() => setShowAddModal(true)}
                 className="mt-4 px-4 py-2 bg-unand-800 hover:bg-unand-900 text-white font-semibold rounded-xl text-xs transition inline-flex items-center gap-1.5 shadow-xs"
               >
                 <UserPlus className="w-3.5 h-3.5 text-gold-400" />
-                <span>+ Tambah Mahasiswa Bimbingan Sekarang</span>
+                <span>+ Tambah Mahasiswa ke Pipeline</span>
               </button>
             </div>
+          ) : viewMode === 'pipeline' ? (
+            /* 1. Tampilan Kanban Pipeline 6 Tahapan Tugas Akhir */
+            <div className="overflow-x-auto pb-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5 min-w-[1150px]">
+                {PIPELINE_STAGES.map((stage, stageIdx) => {
+                  const stageStudents = filteredStudents.filter((s) => s.tahapUtama === stage.key);
+                  const prevStage = stageIdx > 0 ? PIPELINE_STAGES[stageIdx - 1] : null;
+                  const nextStage =
+                    stageIdx < PIPELINE_STAGES.length - 1 ? PIPELINE_STAGES[stageIdx + 1] : null;
+
+                  return (
+                    <div
+                      key={stage.key}
+                      className={`bg-slate-100/90 border ${stage.borderClass} rounded-2xl flex flex-col min-h-[420px] overflow-hidden shadow-2xs`}
+                    >
+                      {/* Stage Column Header */}
+                      <div className={`${stage.headerClass} px-3.5 py-3 flex items-center justify-between`}>
+                        <div>
+                          <span className="font-bold text-xs block">{stage.title}</span>
+                        </div>
+                        <span className="bg-white/20 text-white font-black text-xs px-2 py-0.5 rounded-full">
+                          {stageStudents.length}
+                        </span>
+                      </div>
+
+                      {/* Cards inside Stage Column */}
+                      <div className="p-2.5 space-y-2.5 flex-1">
+                        {stageStudents.length === 0 ? (
+                          <div className="h-36 border-2 border-dashed border-slate-200 rounded-xl flex items-center justify-center text-center p-3 text-[11px] text-slate-400">
+                            Belum ada mahasiswa pada tahap {stage.shortTitle}
+                          </div>
+                        ) : (
+                          stageStudents.map((std) => {
+                            const isUtama = std.pembimbingUtamaId === activeLecturerId;
+                            const isMoving = movingStudentId === std.id;
+
+                            return (
+                              <div
+                                key={std.id}
+                                className="bg-white border border-slate-200/90 hover:border-unand-600 rounded-xl p-3 shadow-2xs transition space-y-2.5 flex flex-col justify-between"
+                              >
+                                <div className="space-y-1.5">
+                                  {/* Role & Status Badge */}
+                                  <div className="flex items-center justify-between gap-1">
+                                    <span
+                                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                        isUtama
+                                          ? 'bg-emerald-100 text-emerald-800'
+                                          : 'bg-blue-100 text-blue-800'
+                                      }`}
+                                    >
+                                      {isUtama ? 'Utama' : 'Pendamping'}
+                                    </span>
+                                    <StatusBadge
+                                      status={std.computedAttention?.status || std.statusPerhatian}
+                                      label={std.computedAttention?.label}
+                                      reasons={std.computedAttention?.reasons}
+                                      size="sm"
+                                    />
+                                  </div>
+
+                                  {/* Student Name & NIM */}
+                                  <div>
+                                    <Link
+                                      href={`/mahasiswa/${std.id}`}
+                                      className="font-bold text-xs text-slate-900 hover:text-unand-800 hover:underline block leading-snug"
+                                    >
+                                      {std.nama}
+                                    </Link>
+                                    <span className="font-mono text-[10px] text-slate-500">
+                                      NIM {std.nim} &bull; Angk. {std.angkatan}
+                                    </span>
+                                  </div>
+
+                                  {/* Thesis Title */}
+                                  <div className="p-2 bg-slate-50 rounded-lg border border-slate-100 text-[11px]">
+                                    {std.judulSkripsi ? (
+                                      <p className="italic text-slate-700 line-clamp-2">
+                                        &ldquo;{std.judulSkripsi}&rdquo;
+                                      </p>
+                                    ) : (
+                                      <span className="text-amber-600 italic">
+                                        (Judul belum diisi)
+                                      </span>
+                                    )}
+                                  </div>
+
+                                  {/* Dates */}
+                                  <div className="text-[10px] text-slate-500 space-y-0.5">
+                                    <div className="flex justify-between">
+                                      <span>Target:</span>
+                                      <span className="font-mono font-semibold text-slate-700">
+                                        {std.targetSelesai || '-'}
+                                      </span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                      <span>Lapor Terakhir:</span>
+                                      <span className="font-mono text-slate-700">
+                                        {std.tglLaporanTerakhir || '-'}
+                                      </span>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                {/* Pipeline Stage Move & Quick Actions */}
+                                <div className="pt-2 border-t border-slate-100 space-y-1.5">
+                                  {/* Stage Shift Buttons */}
+                                  <div className="flex items-center justify-between gap-1">
+                                    {prevStage ? (
+                                      <button
+                                        disabled={isMoving}
+                                        onClick={() => handleMoveStage(std, prevStage.key)}
+                                        className="flex-1 py-1 px-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[10px] font-semibold flex items-center justify-center gap-0.5 transition"
+                                        title={`Kembalikan ke tahap ${prevStage.shortTitle}`}
+                                      >
+                                        <ChevronLeft className="w-3 h-3" />
+                                        <span>Mundur</span>
+                                      </button>
+                                    ) : (
+                                      <span />
+                                    )}
+
+                                    {nextStage && (
+                                      <button
+                                        disabled={isMoving}
+                                        onClick={() => handleMoveStage(std, nextStage.key)}
+                                        className="flex-1 py-1 px-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[10px] font-bold flex items-center justify-center gap-0.5 transition shadow-2xs"
+                                        title={`Majukan ke tahap ${nextStage.shortTitle}`}
+                                      >
+                                        <span>{isMoving ? '...' : 'Lanjut Tahap'}</span>
+                                        <ChevronRight className="w-3 h-3" />
+                                      </button>
+                                    )}
+                                  </div>
+
+                                  {/* Quick Report & Edit Row */}
+                                  <div className="flex items-center justify-between gap-1">
+                                    <button
+                                      onClick={() => setSelectedStudentForEditColumn(std)}
+                                      className="flex-1 py-1 px-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[10px] font-semibold flex items-center justify-center gap-1 transition"
+                                      title="Isi / Edit Kolom Bimbingan"
+                                    >
+                                      <Edit3 className="w-3 h-3" />
+                                      <span>Kolom</span>
+                                    </button>
+                                    <button
+                                      onClick={() => setSelectedStudentForReport(std)}
+                                      className="flex-1 py-1 px-2 bg-unand-800 hover:bg-unand-900 text-white rounded-lg text-[10px] font-semibold flex items-center justify-center gap-1 transition"
+                                      title="Lapor Cepat 1 Menit"
+                                    >
+                                      <Send className="w-3 h-3" />
+                                      <span>Lapor</span>
+                                    </button>
+                                    <Link
+                                      href={`/mahasiswa/${std.id}`}
+                                      className="p-1 border border-slate-200 hover:bg-slate-50 text-slate-600 rounded-lg"
+                                      title="Buka Detail Mahasiswa"
+                                    >
+                                      <Eye className="w-3 h-3" />
+                                    </Link>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           ) : viewMode === 'grid' ? (
-            /* 1. Tampilan Kartu (Grid View) */
+            /* 2. Tampilan Kartu (Grid View) */
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredStudents.map((std) => {
-                const isUtama = std.pembimbingUtamaId === currentUser?.lecturerId;
+                const isUtama = std.pembimbingUtamaId === activeLecturerId;
                 const otherAdvisor = isUtama ? std.pembimbingPendamping : std.pembimbingUtama;
                 const otherAdvisorRole = isUtama ? 'Pembimbing Pendamping' : 'Pembimbing Utama';
                 const latestRep = std.reports && std.reports.length > 0 ? std.reports[0] : null;
@@ -258,11 +667,12 @@ export default function BimbinganPage() {
                     className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs hover:border-unand-700 transition flex flex-col justify-between space-y-4"
                   >
                     <div>
-                      {/* Top Badges */}
                       <div className="flex items-center justify-between gap-2 mb-2">
                         <span
                           className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                            isUtama ? 'bg-emerald-100 text-emerald-800 border border-emerald-200' : 'bg-blue-100 text-blue-800 border border-blue-200'
+                            isUtama
+                              ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                              : 'bg-blue-100 text-blue-800 border border-blue-200'
                           }`}
                         >
                           {isUtama ? 'Pembimbing Utama' : 'Pembimbing Pendamping'}
@@ -275,7 +685,6 @@ export default function BimbinganPage() {
                         />
                       </div>
 
-                      {/* Student Info */}
                       <Link
                         href={`/mahasiswa/${std.id}`}
                         className="font-bold text-base text-slate-900 hover:text-unand-800 transition block hover:underline"
@@ -283,10 +692,10 @@ export default function BimbinganPage() {
                         {std.nama}
                       </Link>
                       <span className="font-mono text-xs text-slate-500">
-                        NIM {std.nim} &bull; Angkatan {std.angkatan} (Smtr {std.calculatedSemester || std.semesterManual || '-'})
+                        NIM {std.nim} &bull; Angkatan {std.angkatan} (Smtr{' '}
+                        {std.calculatedSemester || std.semesterManual || '-'})
                       </span>
 
-                      {/* Title & Field */}
                       <div className="mt-3 p-2.5 bg-slate-50 rounded-xl border border-slate-100 text-xs space-y-1.5">
                         <div className="flex items-center justify-between">
                           <span className="text-[10px] text-slate-400 font-semibold block uppercase tracking-wider">
@@ -299,13 +708,16 @@ export default function BimbinganPage() {
                           )}
                         </div>
                         <p className="font-medium text-slate-800 italic line-clamp-2">
-                          {std.judulSkripsi ? `"${std.judulSkripsi}"` : (
-                            <span className="text-slate-400 not-italic">(Belum diisi &bull; Klik "Isi Kolom" di bawah)</span>
+                          {std.judulSkripsi ? (
+                            `"${std.judulSkripsi}"`
+                          ) : (
+                            <span className="text-slate-400 not-italic">
+                              (Belum diisi &bull; Klik &ldquo;Isi Kolom&rdquo; di bawah)
+                            </span>
                           )}
                         </p>
                       </div>
 
-                      {/* Tahap Utama & Other Advisor */}
                       <div className="mt-3 space-y-1 text-xs text-slate-600">
                         <div className="flex justify-between items-center">
                           <span className="text-slate-400">Tahap Utama:</span>
@@ -321,7 +733,10 @@ export default function BimbinganPage() {
                         </div>
                         <div className="flex justify-between">
                           <span className="text-slate-400">Rekan {otherAdvisorRole}:</span>
-                          <span className="font-medium text-slate-800 truncate max-w-[170px]" title={otherAdvisor?.namaGelar || '-'}>
+                          <span
+                            className="font-medium text-slate-800 truncate max-w-[170px]"
+                            title={otherAdvisor?.namaGelar || '-'}
+                          >
                             {otherAdvisor?.namaGelar || '-'}
                           </span>
                         </div>
@@ -330,7 +745,6 @@ export default function BimbinganPage() {
                           <span className="font-mono text-slate-800">{std.tglLaporanTerakhir || '-'}</span>
                         </div>
 
-                        {/* Contact quick view if available */}
                         {(std.noHp || std.email) && (
                           <div className="pt-1 flex items-center gap-2 text-[11px] text-slate-500">
                             {std.noHp && (
@@ -347,22 +761,19 @@ export default function BimbinganPage() {
                         )}
                       </div>
 
-                      {/* Last Obstacle snippet if present */}
-                      {latestRep?.hambatanUtama && latestRep.hambatanUtama !== 'Tidak ada hambatan signifikan.' && (
-                        <div className="mt-2.5 p-2 bg-amber-50/80 border border-amber-200 rounded-lg text-[11px] text-amber-900">
-                          <span className="font-bold block">Hambatan Lalu:</span>
-                          <span className="line-clamp-2">{latestRep.hambatanUtama}</span>
-                        </div>
-                      )}
+                      {latestRep?.hambatanUtama &&
+                        latestRep.hambatanUtama !== 'Tidak ada hambatan signifikan.' && (
+                          <div className="mt-2.5 p-2 bg-amber-50/80 border border-amber-200 rounded-lg text-[11px] text-amber-900">
+                            <span className="font-bold block">Hambatan Lalu:</span>
+                            <span className="line-clamp-2">{latestRep.hambatanUtama}</span>
+                          </div>
+                        )}
                     </div>
 
-                    {/* Bottom Action Buttons: Isi Kolom, Lapor Cepat, Detail */}
                     <div className="pt-3 border-t border-slate-100 flex flex-col gap-2 text-xs">
-                      {/* Primary Guidance Edit Button */}
                       <button
                         onClick={() => setSelectedStudentForEditColumn(std)}
                         className="w-full px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 rounded-xl font-bold transition flex items-center justify-center gap-1.5 shadow-2xs"
-                        title="Isi Judul Skripsi, Bidang Riset, Tahapan, Target, dan Kontak Mahasiswa"
                       >
                         <Edit3 className="w-3.5 h-3.5 text-emerald-700" />
                         <span>Isi Kolom Bimbingan</span>
@@ -372,7 +783,6 @@ export default function BimbinganPage() {
                         <Link
                           href={`/mahasiswa/${std.id}`}
                           className="px-2.5 py-1.5 border border-slate-200 hover:bg-slate-50 text-slate-700 rounded-xl transition flex items-center gap-1"
-                          title="Buka Dossier Lengkap"
                         >
                           <Eye className="w-3.5 h-3.5" />
                           <span>Detail</span>
@@ -382,7 +792,6 @@ export default function BimbinganPage() {
                           <button
                             onClick={() => setSelectedStudentForNoChange(std)}
                             className="px-2.5 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-medium transition shadow-2xs flex items-center gap-1 text-[11px]"
-                            title="Perbarui tanggal pelaporan tanpa mengubah tanggal kemajuan substantif"
                           >
                             <Clock className="w-3.5 h-3.5" />
                             <span className="hidden sm:inline">Belum Berubah</span>
@@ -391,7 +800,6 @@ export default function BimbinganPage() {
                           <button
                             onClick={() => setSelectedStudentForReport(std)}
                             className="px-3 py-1.5 bg-unand-800 hover:bg-unand-900 text-white rounded-xl font-semibold transition shadow-xs flex items-center gap-1"
-                            title="Lapor Cepat (1 Menit)"
                           >
                             <Send className="w-3.5 h-3.5" />
                             <span>Lapor</span>
@@ -404,7 +812,7 @@ export default function BimbinganPage() {
               })}
             </div>
           ) : (
-            /* 2. Tampilan Tabel Kolom Bimbingan (Table View) */
+            /* 3. Tampilan Tabel Kolom Bimbingan (Table View) */
             <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
               <div className="p-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
                 <div>
@@ -412,7 +820,7 @@ export default function BimbinganPage() {
                     Tabel Isian Kolom Bimbingan Tugas Akhir
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Tinjau dan isi seluruh kolom bimbingan mahasiswa tugas akhir Anda dalam satu tabel ringkas.
+                    Tinjau dan isi seluruh kolom bimbingan mahasiswa tugas akhir dalam satu tabel ringkas.
                   </p>
                 </div>
                 <span className="text-xs font-semibold px-2.5 py-1 bg-unand-100 text-unand-900 rounded-lg">
@@ -426,7 +834,7 @@ export default function BimbinganPage() {
                     <tr>
                       <th className="py-3 px-3 w-10 text-center">No</th>
                       <th className="py-3 px-3 min-w-[180px]">Mahasiswa & NIM</th>
-                      <th className="py-3 px-3 min-w-[120px]">Peran Anda</th>
+                      <th className="py-3 px-3 min-w-[120px]">Peran</th>
                       <th className="py-3 px-3 min-w-[220px]">Judul Skripsi</th>
                       <th className="py-3 px-3 min-w-[150px]">Bidang Penelitian</th>
                       <th className="py-3 px-3 min-w-[150px]">Tahap Utama</th>
@@ -438,7 +846,7 @@ export default function BimbinganPage() {
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-slate-700">
                     {filteredStudents.map((std, idx) => {
-                      const isUtama = std.pembimbingUtamaId === currentUser?.lecturerId;
+                      const isUtama = std.pembimbingUtamaId === activeLecturerId;
 
                       return (
                         <tr key={std.id} className="hover:bg-slate-50/80 transition">
@@ -453,7 +861,8 @@ export default function BimbinganPage() {
                               {std.nama}
                             </Link>
                             <span className="font-mono text-[11px] text-slate-500">
-                              NIM {std.nim} &bull; Th {std.angkatan} (Smtr {std.calculatedSemester || std.semesterManual || '-'})
+                              NIM {std.nim} &bull; Th {std.angkatan} (Smtr{' '}
+                              {std.calculatedSemester || std.semesterManual || '-'})
                             </span>
                           </td>
                           <td className="py-3 px-3">
@@ -470,7 +879,7 @@ export default function BimbinganPage() {
                           <td className="py-3 px-3">
                             {std.judulSkripsi ? (
                               <p className="line-clamp-2 italic text-slate-800" title={std.judulSkripsi}>
-                                "{std.judulSkripsi}"
+                                &ldquo;{std.judulSkripsi}&rdquo;
                               </p>
                             ) : (
                               <span className="text-amber-600 font-medium italic text-[11px]">
@@ -534,7 +943,6 @@ export default function BimbinganPage() {
                               <button
                                 onClick={() => setSelectedStudentForEditColumn(std)}
                                 className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold transition flex items-center gap-1 shadow-2xs text-[11px]"
-                                title="Isi / Edit Kolom Bimbingan"
                               >
                                 <Edit3 className="w-3 h-3" />
                                 <span>Isi Kolom</span>
@@ -542,7 +950,6 @@ export default function BimbinganPage() {
                               <button
                                 onClick={() => setSelectedStudentForReport(std)}
                                 className="px-2 py-1 bg-unand-800 hover:bg-unand-900 text-white rounded-lg font-semibold transition flex items-center gap-1 shadow-2xs text-[11px]"
-                                title="Lapor Cepat (1 Menit)"
                               >
                                 <Send className="w-3 h-3" />
                                 <span>Lapor</span>
@@ -550,7 +957,6 @@ export default function BimbinganPage() {
                               <Link
                                 href={`/mahasiswa/${std.id}`}
                                 className="p-1 border border-slate-200 hover:bg-slate-100 rounded-lg text-slate-600 transition"
-                                title="Lihat Dossier Mahasiswa"
                               >
                                 <Eye className="w-3.5 h-3.5" />
                               </Link>
@@ -572,10 +978,15 @@ export default function BimbinganPage() {
         <AddStudentModal
           isOpen={showAddModal}
           onClose={() => setShowAddModal(false)}
-          currentUser={currentUser}
+          currentUser={{
+            ...currentUser,
+            lecturerId: activeLecturerId || currentUser?.lecturerId,
+          }}
           onSuccess={(newStd) => {
-            fetchData();
-            showNotification(`Mahasiswa ${newStd?.nama || ''} berhasil ditambahkan ke daftar bimbingan Anda!`);
+            fetchStudentsForLecturer(activeLecturerId);
+            showNotification(
+              `Mahasiswa ${newStd?.nama || ''} berhasil ditambahkan ke pipeline bimbingan!`
+            );
           }}
         />
       )}
@@ -586,9 +997,9 @@ export default function BimbinganPage() {
           isOpen={!!selectedStudentForEditColumn}
           onClose={() => setSelectedStudentForEditColumn(null)}
           student={selectedStudentForEditColumn}
-          currentLecturerId={currentUser?.lecturerId}
+          currentLecturerId={activeLecturerId || currentUser?.lecturerId}
           onSuccess={() => {
-            fetchData();
+            fetchStudentsForLecturer(activeLecturerId);
             showNotification('Data kolom bimbingan berhasil diperbarui!');
           }}
         />
@@ -601,10 +1012,10 @@ export default function BimbinganPage() {
           onClose={() => setSelectedStudentForReport(null)}
           student={selectedStudentForReport}
           onSuccess={() => {
-            fetchData();
+            fetchStudentsForLecturer(activeLecturerId);
             showNotification('Laporan kemajuan mahasiswa berhasil disimpan!');
           }}
-          onReloadStudent={fetchData}
+          onReloadStudent={() => fetchStudentsForLecturer(activeLecturerId)}
         />
       )}
 
@@ -615,7 +1026,7 @@ export default function BimbinganPage() {
           onClose={() => setSelectedStudentForNoChange(null)}
           student={selectedStudentForNoChange}
           onSuccess={() => {
-            fetchData();
+            fetchStudentsForLecturer(activeLecturerId);
             showNotification('Status Belum Ada Perubahan berhasil dicatat.');
           }}
         />

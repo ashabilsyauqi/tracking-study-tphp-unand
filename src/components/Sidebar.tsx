@@ -13,7 +13,6 @@ import {
   GraduationCap,
   Settings,
   ChevronRight,
-  ClipboardList,
   BookOpen,
 } from 'lucide-react';
 
@@ -24,7 +23,7 @@ interface Props {
 export default function Sidebar({ userRole }: Props) {
   const pathname = usePathname();
 
-  // 8 Main Menus strictly as specified in Section 14
+  // 9 Main Menus strictly as specified in Section 14
   const menuItems = [
     {
       title: '1. Dashboard',
@@ -36,10 +35,10 @@ export default function Sidebar({ userRole }: Props) {
       title: '2. Mahasiswa',
       href: '/mahasiswa',
       icon: Users,
-      roles: ['ADMIN', 'KAPRODI'], // Dosen accesses via Mahasiswa Bimbingan Saya or can view
+      roles: ['ADMIN', 'KAPRODI'], // Dosen accesses via Pipeline & Bimbingan Saya
     },
     {
-      title: '3. Mahasiswa Bimbingan Saya',
+      title: '3. Pipeline & Bimbingan Saya',
       href: '/bimbingan',
       icon: UserCheck,
       roles: ['DOSEN', 'ADMIN', 'KAPRODI'],
@@ -64,7 +63,7 @@ export default function Sidebar({ userRole }: Props) {
       roles: ['ADMIN', 'KAPRODI', 'DOSEN'],
     },
     {
-      title: '7. Data Dosen',
+      title: '7. Data & Akun Dosen',
       href: '/dosen',
       icon: GraduationCap,
       roles: ['ADMIN', 'KAPRODI'],
