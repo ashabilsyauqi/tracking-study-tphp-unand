@@ -112,13 +112,17 @@ export default function Navbar({ user }: Props) {
               )}
             </button>
 
-            {/* User Profile Pill */}
-            <div className="flex items-center gap-2 pl-2 border-l border-unand-800">
-              <div className="w-8 h-8 rounded-full bg-unand-800 border border-gold-400/50 flex items-center justify-center text-gold-300 font-bold text-xs uppercase shrink-0">
+            {/* User Profile Pill (Clickable -> Opens /profil & Change Password) */}
+            <Link
+              href="/profil"
+              className="flex items-center gap-2 pl-2 pr-2 py-1 rounded-xl hover:bg-unand-900 border-l border-unand-800 transition group"
+              title="Profil Saya & Ganti Kata Sandi"
+            >
+              <div className="w-8 h-8 rounded-full bg-unand-800 group-hover:bg-unand-700 border border-gold-400/50 flex items-center justify-center text-gold-300 font-bold text-xs uppercase shrink-0">
                 {user?.name ? user.name.slice(0, 2) : 'US'}
               </div>
               <div className="hidden sm:block text-left">
-                <span className="text-xs font-semibold text-white block max-w-[130px] lg:max-w-[160px] truncate">
+                <span className="text-xs font-semibold text-white group-hover:text-gold-300 transition block max-w-[130px] lg:max-w-[160px] truncate">
                   {user?.name || 'Pengguna'}
                 </span>
                 <span className="text-[10px] text-emerald-300 block uppercase tracking-wide">
@@ -126,10 +130,10 @@ export default function Navbar({ user }: Props) {
                     ? 'Operator Prodi'
                     : user?.role === 'KAPRODI'
                     ? 'Ketua / Tim Pantau'
-                    : 'Dosen Pembimbing'}
+                    : 'Profil & Sandi'}
                 </span>
               </div>
-            </div>
+            </Link>
 
             {/* Logout Button */}
             <button

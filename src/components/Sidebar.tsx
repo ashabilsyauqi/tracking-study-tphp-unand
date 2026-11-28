@@ -16,6 +16,7 @@ import {
   BookOpen,
   X,
   Menu,
+  KeyRound,
 } from 'lucide-react';
 
 interface Props {
@@ -99,6 +100,13 @@ export default function Sidebar({ userRole }: Props) {
       shortTitle: 'Panduan',
       href: '/panduan',
       icon: BookOpen,
+      roles: ['ADMIN', 'KAPRODI', 'DOSEN'],
+    },
+    {
+      title: '10. Profil & Ganti Sandi',
+      shortTitle: 'Profil',
+      href: '/profil',
+      icon: KeyRound,
       roles: ['ADMIN', 'KAPRODI', 'DOSEN'],
     },
   ];
